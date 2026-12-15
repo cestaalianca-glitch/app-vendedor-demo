@@ -1,0 +1,239 @@
+/* Aliança · kit do celular · direção A "Banco do bairro" · v1.0
+   Tudo sai das variáveis do bloco 1. Use class="al" no <body>.
+   No app do vendedor, use class="al al-rua". */
+
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(fontes/ibm-plex-sans-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(fontes/ibm-plex-sans-600.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url(fontes/ibm-plex-mono-400.woff2) format("woff2")}
+
+/* 1. VARIÁVEIS */
+:root{
+  /* cores da marca */
+  --al-marinho:#0d1b40;
+  --al-marinho-2:#17285f;
+  --al-dourado:#f2b705;
+  /* fundos e linhas */
+  --al-fundo:#f3f5f9;
+  --al-bloco:#fff;
+  --al-linha:#dfe3ec;
+  --al-linha-2:#c5cbdb;
+  --al-robo:#e1e6f2;
+  /* texto */
+  --al-texto:#0d1b40;
+  --al-apoio:#55607f;
+  --al-claro:#fff;
+  --al-claro-apoio:#c3cbe3;
+  /* situação: a marca é cheia, a palavra ao lado fica na cor do texto */
+  --al-bom:#0a6b0a;
+  --al-atencao:#fab219;
+  --al-serio:#ec835a;
+  --al-critico:#b52a2a;
+  /* letras */
+  --al-letra:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --al-recibo:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --al-t:16px;          /* texto corrido */
+  --al-lh:24px;         /* altura da linha */
+  --al-t-apoio:16px;    /* texto de apoio */
+  --al-t-titulo:20px;   /* título da tela */
+  --al-t-pergunta:24px; /* pergunta de um passo */
+  --al-t-resposta:30px; /* "Pode vender" */
+  --al-t-numero:40px;   /* dinheiro */
+  /* espaços */
+  --al-e1:4px;
+  --al-e2:8px;
+  --al-e3:12px;
+  --al-e4:16px;
+  --al-e5:24px;
+  --al-e6:32px;
+  /* cantos */
+  --al-c1:8px;   /* contador */
+  --al-c2:10px;  /* botão e campo */
+  --al-c3:12px;  /* cartão e aviso */
+  --al-c4:16px;  /* folha */
+  --al-c5:999px; /* bolha de filtro */
+  /* sombras: só o degrau duro embaixo, sem desfoque */
+  --al-degrau:0 3px 0 #060d24;
+  --al-degrau-claro:0 3px 0 var(--al-linha-2);
+  --al-degrau-perigo:0 3px 0 #7c1a1a;
+  --al-veu:rgba(13,27,64,.4);
+  /* toque */
+  --al-toque:48px;
+  /* botão principal: marinho no escritório */
+  --al-bp:var(--al-marinho);
+  --al-bp-texto:#fff;
+  --al-bp-degrau:var(--al-degrau);
+  --al-bp-altura:52px;
+  --al-bp-letra:17px;
+}
+/* App do vendedor: sol forte, letra maior e botão principal dourado */
+.al-rua{
+  --al-t:18px;
+  --al-lh:26px;
+  --al-t-apoio:17px;
+  --al-t-titulo:22px;
+  --al-bp:var(--al-dourado);
+  --al-bp-texto:var(--al-marinho);
+  --al-bp-degrau:0 3px 0 var(--al-marinho);
+  --al-bp-altura:56px;
+  --al-bp-letra:18px;
+  font-size:var(--al-t);
+  line-height:var(--al-lh);
+}
+
+/* 2. BASE */
+*,*::before,*::after{box-sizing:border-box}
+.al{margin:0;background:var(--al-fundo);color:var(--al-texto);font:var(--al-t)/var(--al-lh) var(--al-letra);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+:where(.al) :where(h1,h2,h3,p,ul,dl,dd){margin:0;padding:0;font:inherit;list-style:none}
+:where(.al) button{margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;cursor:pointer}
+:where(.al) input{margin:0;color:inherit;font:inherit}
+:where(.al) a{color:inherit}
+.al :focus-visible{outline:3px solid var(--al-dourado);outline-offset:2px}
+.al [hidden]{display:none!important}
+.al-forte{font-weight:600}
+.al-apoio{color:var(--al-apoio);font-size:var(--al-t-apoio)}
+.al-mono,.al-trilha{font:16px/24px var(--al-recibo);font-variant-numeric:tabular-nums}
+.al-fila{display:flex;align-items:center;justify-content:space-between;gap:var(--al-e3)}
+.al-fila--alta{min-height:44px}
+.al-pilha{display:flex;flex-direction:column;gap:var(--al-e2)}
+.al-junto,.al-quem,.al-link,.al-topo__acao{display:inline-flex;align-items:center;gap:var(--al-e2)}
+.al-borda{border-top:1px solid var(--al-linha)}
+.al-centro{text-align:center}
+.al-direita{text-align:right}
+.al-recorte{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.al-icone{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.al-icone--p{width:18px;height:18px;stroke-width:2.2}
+
+/* 3. TELA */
+.al-app{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;max-width:430px;margin:0 auto}
+.al-corpo{flex:1;display:flex;flex-direction:column;gap:10px;padding:var(--al-e4)}
+.al-corpo--passo{gap:18px;padding-top:20px} /* uma pergunta por tela */
+.al-corpo--fim{justify-content:flex-end}   /* conversa: começa de baixo */
+.al-fixo{position:sticky;bottom:0;z-index:2;margin-top:auto} /* prende embaixo o botão e as abas */
+
+/* 4. CABEÇALHO */
+.al-topo{display:flex;flex-direction:column;gap:var(--al-e1);padding:var(--al-e1) var(--al-e4) var(--al-e4);background:var(--al-marinho);color:var(--al-claro)}
+.al-topo--curto{padding-bottom:var(--al-e2)}
+.al-topo .al-fila{min-height:var(--al-toque)}
+.al-topo__titulo{font-size:var(--al-t-titulo);line-height:28px;font-weight:600}
+.al-topo__acao{min-height:var(--al-toque);font-weight:600}
+.al-topo .al-botao,.al-topo .al-marca{margin-top:var(--al-e3)}
+.al-topo .al-resposta{margin-top:var(--al-e2)}
+.al-topo .al-apoio,.al-topo .al-mono,.al-aviso--rede .al-apoio{color:var(--al-claro-apoio)}
+.al-passos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--al-e1);margin-top:var(--al-e2)}
+.al-passos>*{height:6px;border-radius:3px;background:#3a4a7d}
+.al-passos>.al-feito{background:var(--al-dourado)}
+
+/* 5. BARRA DE ABAS */
+.al-abas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding-bottom:env(safe-area-inset-bottom);background:var(--al-bloco);border-top:1px solid var(--al-linha)}
+.al-aba{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:72px;border-top:3px solid transparent;color:var(--al-apoio);font-size:16px;line-height:24px;text-decoration:none}
+.al-aba[aria-current]{border-top-color:var(--al-dourado);color:var(--al-texto);font-weight:600}
+
+/* 6. CARTÃO E RECIBO */
+.al-cartao{overflow:hidden;background:var(--al-bloco);border:1px solid var(--al-linha);border-radius:var(--al-c3)}
+.al-cartao__corpo{padding:var(--al-e3) var(--al-e4)}
+.al-duas{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.al-duas>*+*{border-left:1px solid var(--al-linha)}
+.al-marca{width:32px;height:3px;margin-bottom:6px;border-radius:2px;background:var(--al-dourado)}
+.al-picote{position:relative;height:0;margin:0 var(--al-e4);border-top:2px dashed var(--al-linha-2)}
+.al-picote::before,.al-picote::after{content:"";position:absolute;top:-9px;width:16px;height:16px;border:1px solid var(--al-linha);border-radius:50%;background:var(--al-fundo)}
+.al-picote::before{left:-24px}
+.al-picote::after{right:-24px}
+.al-trilha{display:flex;justify-content:space-between;gap:var(--al-e2);padding:10px var(--al-e4) var(--al-e3);color:var(--al-apoio)}
+
+/* 7. ITEM DE LISTA */
+.al-lista>*+*{border-top:1px solid var(--al-linha)}
+.al-item{display:flex;align-items:center;gap:var(--al-e3);width:100%;min-height:56px;padding:6px var(--al-e4);text-decoration:none}
+.al-item--alto,.al-item--alto .al-fila{align-items:flex-start}
+.al-item--alto{padding-block:var(--al-e3)}
+.al-item__texto{flex:1;min-width:0}
+.al-conta{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--al-marinho);color:#fff;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.al-conta--g{min-width:32px;height:32px;border-radius:var(--al-c1)}
+.al-rosto{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--al-robo);color:var(--al-marinho-2);font-weight:600}
+
+/* 8. ETIQUETA DE SITUAÇÃO: marca cheia e palavra ao lado */
+.al-situacao{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
+.al-situacao::before{content:"";flex:none;width:var(--al-marca,22px);height:var(--al-marca,22px);background:center/contain no-repeat}
+.al-situacao--bom::before{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='11' fill='%230a6b0a'/><path d='M7 12.6l3.3 3.3L17 8.9' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+.al-situacao--atencao::before{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4L21 20H3z' fill='%230d1b40' stroke='%230d1b40' stroke-width='5.6' stroke-linejoin='round'/><path d='M12 4L21 20H3z' fill='%23fab219' stroke='%23fab219' stroke-width='3.2' stroke-linejoin='round'/><path d='M12 9.5v5M12 17.6v.2' stroke='%230d1b40' stroke-width='2.6' stroke-linecap='round'/></svg>")}
+.al-situacao--serio::before{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 3L21 12 12 21 3 12z' fill='%230d1b40' stroke='%230d1b40' stroke-width='5' stroke-linejoin='round'/><path d='M12 3L21 12 12 21 3 12z' fill='%23ec835a' stroke='%23ec835a' stroke-width='2.6' stroke-linejoin='round'/><path d='M12 7.5v5.5M12 16.4v.2' stroke='%230d1b40' stroke-width='2.6' stroke-linecap='round'/></svg>")}
+.al-situacao--critico::before{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M8 1.5h8l6.5 6.5v8L16 22.5H8L1.5 16V8z' fill='%23b52a2a' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'/><path d='M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/></svg>")}
+.al-situacao--aberto::before{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='10' fill='none' stroke='%230d1b40' stroke-width='2'/><path d='M12 7v5l3.5 2' fill='none' stroke='%230d1b40' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+.al-resposta{--al-marca:44px;gap:var(--al-e3);font-size:var(--al-t-resposta);line-height:36px;white-space:normal}
+.al-resposta--m{--al-marca:32px;font-size:26px;line-height:32px}
+.al-quem{color:var(--al-marinho-2);font-weight:600}
+
+/* 9. BOTÕES */
+.al-botao{display:inline-flex;align-items:center;justify-content:center;gap:var(--al-e2);min-height:50px;padding:0 var(--al-e4);border:1.5px solid var(--al-marinho);border-radius:var(--al-c2);background:var(--al-bloco);color:var(--al-texto);font-weight:600;text-align:center;text-decoration:none;box-shadow:var(--al-degrau-claro)}
+.al-botao--principal{min-height:var(--al-bp-altura);border-width:2px;background:var(--al-bp);color:var(--al-bp-texto);font-size:var(--al-bp-letra);box-shadow:var(--al-bp-degrau)}
+.al-botao--perigo{border-color:var(--al-critico);background:var(--al-critico);color:#fff;box-shadow:var(--al-degrau-perigo)}
+.al-botao--claro{border-color:#fff;box-shadow:0 3px 0 #8f9bbd} /* sobre o marinho */
+.al-botao--largo{width:100%}
+.al-botao:active{transform:translateY(3px);box-shadow:none}
+.al-botao:disabled{opacity:.45;box-shadow:none}
+.al-link{min-height:var(--al-toque);color:var(--al-marinho-2);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* 10. BOTÃO FIXO EMBAIXO (dentro de .al-fixo) */
+.al-rodape{display:flex;flex-direction:column;gap:var(--al-e3);padding:var(--al-e3) var(--al-e4) calc(var(--al-e4) + env(safe-area-inset-bottom));background:var(--al-bloco);border-top:1px solid var(--al-linha)}
+.al-rodape:not(:last-child){padding-bottom:var(--al-e4)}
+.al-rodape>.al-botao{width:100%}
+.al-acoes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--al-e2);padding:var(--al-e3) var(--al-e3) calc(var(--al-e4) + env(safe-area-inset-bottom));background:var(--al-bloco);border-top:1px solid var(--al-linha)}
+.al-acoes>.al-botao{flex-direction:column;gap:var(--al-e1);min-height:88px;padding:var(--al-e2) var(--al-e1);border-radius:var(--al-c3);font-size:16px;line-height:20px}
+
+/* 11. CAMPO */
+.al-campo{display:flex;flex-direction:column;gap:6px}
+.al-campo__entrada{width:100%;min-height:52px;padding:0 var(--al-e4);border:2px solid var(--al-marinho);border-radius:var(--al-c2);background:var(--al-bloco);outline:0}
+.al-campo__entrada:focus{box-shadow:0 0 0 3px var(--al-dourado)}
+.al-campo__entrada--numero{min-height:64px;font-size:26px;font-weight:600;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.al-campo--erro .al-campo__entrada{border-color:var(--al-critico)}
+.al-pergunta{font-size:var(--al-t-pergunta);line-height:32px;font-weight:600;text-wrap:balance}
+.al-leitura{font-size:var(--al-t-resposta);line-height:40px;font-weight:600;word-spacing:6px;font-variant-numeric:tabular-nums} /* número para ler em voz alta */
+
+/* 12. FOLHA QUE SOBE DE BAIXO */
+.al-veu{position:fixed;inset:0;z-index:10;background:var(--al-veu)}
+.al-folha{position:fixed;left:0;right:0;bottom:0;z-index:11;display:flex;flex-direction:column;gap:var(--al-e3);max-width:430px;max-height:92vh;margin:0 auto;padding:var(--al-e2) var(--al-e4) calc(var(--al-e4) + env(safe-area-inset-bottom));overflow:auto;background:var(--al-bloco);border-radius:var(--al-c4) var(--al-c4) 0 0}
+.al-folha__pega{align-self:center;flex:none;width:36px;height:4px;border-radius:2px;background:var(--al-linha-2)}
+.al-folha__titulo{font-size:22px;line-height:28px;font-weight:600}
+.al-fatos{padding:0 var(--al-e3);border:1px solid var(--al-linha);border-radius:var(--al-c2);background:var(--al-fundo)}
+.al-fatos>*{min-height:36px}
+.al-fatos>*+*{border-top:1px solid var(--al-linha)}
+.al-fatos dt{color:var(--al-apoio)}
+.al-fatos dd{font-weight:600;text-align:right}
+
+/* 13. AVISO E ESTADOS */
+.al-aviso{display:flex;align-items:flex-start;gap:10px;padding:var(--al-e3) 14px;border:1.5px solid var(--al-marinho);border-radius:var(--al-c3);background:var(--al-bloco)}
+.al-aviso--rede{background:var(--al-marinho);color:var(--al-claro)} /* sem internet */
+.al-aviso--rede .al-icone{color:var(--al-dourado)}
+.al-vazio{display:flex;flex-direction:column;align-items:center;gap:var(--al-e1);padding:var(--al-e5) var(--al-e4);text-align:center}
+.al-carregando{display:flex;flex-direction:column;gap:var(--al-e3);padding:var(--al-e4)}
+.al-osso{height:16px;border-radius:4px;background:var(--al-linha)}
+.al-osso--curto{width:40%}
+.al-osso--medio{width:70%}
+.al-carregando .al-osso{animation:al-espera 1.4s ease-in-out infinite}
+@keyframes al-espera{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.al-carregando .al-osso{animation:none}}
+
+/* 14. PEÇAS DA DIREÇÃO: dinheiro, carnê, filtros, conversa */
+.al-dinheiro{display:inline-flex;align-items:baseline;font-size:var(--al-t-numero);line-height:1.15;font-weight:600;font-variant-numeric:tabular-nums}
+.al-dinheiro small{font-size:.45em}
+.al-dinheiro small:first-child{margin-right:6px}
+.al-dinheiro small:last-child{align-self:flex-start;margin-top:.12em;line-height:1.35}
+.al-carne{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.al-carne>*{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px var(--al-e1);font-weight:600}
+.al-carne>*+*{border-left:2px dashed var(--al-linha-2)}
+.al-barra{overflow:hidden;height:8px;border-radius:4px;background:var(--al-robo)}
+.al-barra>*{display:block;height:100%;background:var(--al-marinho-2)}
+.al-filtros{display:flex;flex-wrap:wrap;gap:var(--al-e2)}
+.al-bolha{min-height:44px;padding:0 var(--al-e3);border:1px solid var(--al-linha-2);border-radius:var(--al-c5);background:var(--al-bloco);white-space:nowrap}
+.al-bolha[aria-pressed=true]{border-color:var(--al-marinho);background:var(--al-marinho);color:#fff;font-weight:600}
+.al-conversa{display:flex;flex-direction:column;gap:10px}
+.al-data{align-self:center;padding:var(--al-e1) var(--al-e3);border:1px solid var(--al-linha);border-radius:var(--al-c5);background:var(--al-bloco);color:var(--al-apoio)}
+.al-balao{align-self:flex-start;max-width:292px;padding:9px var(--al-e3);border:1px solid var(--al-linha);border-radius:14px 14px 14px 4px;background:var(--al-bloco)}
+.al-balao--curto{display:flex;align-items:flex-end;gap:10px}
+.al-balao--largo{max-width:none}
+.al-balao--robo,.al-balao--voce{align-self:flex-end;border-radius:14px 14px 4px}
+.al-balao--robo{border-color:var(--al-claro-apoio);background:var(--al-robo)}
+.al-balao--voce{border:1.5px solid var(--al-marinho)}
+.al-balao .al-mono{color:var(--al-apoio)}
+.al-balao .al-mono .al-icone{color:var(--al-marinho-2)}
+.al-balao__pe{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.al-tocar{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--al-marinho);color:#fff}
