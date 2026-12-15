@@ -49,7 +49,9 @@
   .ruim, .lin .ruim { color: var(--al-critico); font-weight: 600; }
   .filtros-fixos { position: sticky; top: 56px; z-index: 2; display: flex; gap: 8px; padding: 8px 16px; overflow-x: auto; background: var(--al-fundo); border-bottom: 1px solid var(--al-linha); scrollbar-width: none; }
   .filtros-fixos .al-bolha { flex: none; min-height: 44px; padding: 0 11px; font-size: 16px; }
-  .lista-cob { flex: 1; } .bairro { display: flex; justify-content: space-between; padding: 8px 16px 4px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--al-apoio); }
+  .lista-cob { flex: 1; } .bairro { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 16px; text-align: left; background: var(--al-bloco); border-top: 1px solid var(--al-linha); color: inherit; scroll-margin-top: 178px; } .bairro > span { flex: 1; min-width: 0; } .bairro b { font-size: 18px; line-height: 24px; font-weight: 600; } .bairro > span > b { display: block; overflow-wrap: anywhere; } .bairro small { display: block; font-size: 15px; line-height: 20px; color: var(--al-apoio); } .bairro .val { flex: none; } .bairro .ic { color: var(--al-bom, #1b7a43); }
+  .bairro .seta { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--al-apoio); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .bairro[aria-expanded="true"] { background: var(--al-fundo); } .bairro[aria-expanded="true"] .seta { transform: rotate(180deg); }
+  .lin__v small { display: block; font-size: 14px; line-height: 18px; color: var(--al-apoio); } .busca--lista { position: sticky; top: 107px; z-index: 2; padding: 8px 12px; background: var(--al-fundo); border-bottom: 1px solid var(--al-linha-2); } .busca--lista .ic { left: 26px; } .busca--lista .al-campo__entrada { min-height: 52px; } .busca--lista .fecha-x { right: 16px; }
   .contato { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; } .contato > div { flex: 1; min-width: 0; } .contato b, .contato div > span { display: block; } .contato b { font-weight: 600; line-height: 24px; }
   .contato div > span { display: flex; align-items: center; gap: 4px; font-size: 15px; line-height: 20px; color: var(--al-apoio); } .contato .ruim { color: var(--al-critico); } .contato span .ic { width: 18px; height: 18px; }
   .contato > button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; background: var(--al-fundo); } .contato .al-botao { min-height: 48px; }
@@ -97,6 +99,7 @@
   .recado__b { grid-auto-flow: row; grid-template-columns: 1fr 1.5fr; } .recado__b--um { grid-template-columns: 1fr; }
   .respondido { display: flex; gap: 8px; padding: 6px 4px; font-size: 16px; line-height: 22px; color: var(--al-apoio); } .respondido .ic { color: var(--al-bom); }
   .apoio-m { font-size: 17px; color: var(--al-apoio); }
+  .cade { display: grid; gap: 10px; padding: 14px 16px; } .cade > b { font-size: 20px; line-height: 26px; }
   .ladrilho { min-height: 72px; }
   .dupla--igual { grid-template-columns: 1fr 1fr; } .dupla .al-campo__entrada { padding-inline: 12px; } .al-campo__entrada::placeholder { color: #8c94aa; font-weight: 400; }
   .al-folha .menu { padding-inline: 0; }

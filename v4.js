@@ -20,21 +20,21 @@ const refaz = k => { k.valor = reais(k.valorC); k.parc = Parcelas.parcelas({ val
 const compra = k => refaz({ ...k, valorC: k.valor, pagoC: k.pago, dataIso: k.data, data: deIso(k.data), visita: k.visita ? deIso(k.visita) : null });
 const CLIENTES = [], MOV = [], GASTOS = [], RECADOS = [], REFAZER = [];   // REFAZER: fotos que a leitura do escritório não entendeu
 let CADASTROS = [];
-let est = {}, PRE = null, VENDA = null, DESFAZ = null, ORIGEM = '#clientes', SCROLL = {}, ROTA = 1, VER = 'falta', ULTIMO = null, RECENTES = [];
-let PROM = { livres: [], ultima: null, usadas: [] };   // o bloco de promissórias do vendedor: faixas livres [de, até], a última usada e as que este celular já mandou depois da última lista
-let MUDOU = null, MINHAS = [], PRODUTOS = [], FECHADO = 0, DOC = null, REABRE = 0, VALES_MES = 0, NOME = '', FILA = [];
+let est = {}, PRE = null, VENDA = null, DESFAZ = null, ORIGEM = '#clientes', SCROLL = {}, ROTA = 1, VER = 'falta', ABERTO = '', ULTIMO = null, RECENTES = [];
+let PROM = { livres: [], ultima: null, usadas: [], esperando: [] };   // o bloco de promissórias do vendedor: faixas livres [de, até], a última usada, as rasuradas esperando a via nova e as que este celular já mandou depois da última lista
+let MUDOU = null, MINHAS = [], PRODUTOS = [], FECHADO = 0, DOC = null, REABRE = 0, VALES_MES = 0, FILA = [];
 function monta(e) {
-  HOJE = deIso(e.hoje); NOME = e.nome; PRODUTOS = e.produtos; VALES_MES = e.valesMes; const reaberto = REABRE && e.fechado && e.fechado.doc === DOC;   // dia reaberto neste celular: o documento fechado só vale de novo quando o novo fechamento subir
+  HOJE = deIso(e.hoje); PRODUTOS = e.produtos; VALES_MES = e.valesMes; const reaberto = REABRE && e.fechado && e.fechado.doc === DOC;   // dia reaberto neste celular: o documento fechado só vale de novo quando o novo fechamento subir
   FECHADO = e.fechado && !reaberto ? 1 : 0; MUDOU = e.fechado && e.fechado.mudou ? e.fechado.mudou : null; DOC = e.fechado ? e.fechado.doc : null; REABRE = reaberto ? 1 : 0;
   CLIENTES.splice(0, CLIENTES.length, ...e.clientes.map(c => {
     return recalcula({ ...c, compras: c.compras.map(compra) });
   }));
   MINHAS = e.rotas ? e.rotas.slice() : [...new Set(CLIENTES.map(c => c.rota))].sort((a, b) => a - b);   // as rotas de HOJE (o escritório pode emprestar uma por um dia)
-  if (!MINHAS.includes(ROTA)) ROTA = MINHAS.length ? MINHAS[0] : 1;
+  if (!MINHAS.includes(ROTA) && !(ROTA === 0 && MINHAS.length > 1)) ROTA = MINHAS.length ? MINHAS[0] : 1;
   MOV.splice(0, MOV.length, ...e.mov.map(m => m.tipo === 'receber' ? { id: m.id, op: m.op, tipo: 'receber', forma: FORMAS[m.forma], valor: m.valor, sit: m.sit } : m.tipo === 'vender' ? { id: m.id, op: m.op, tipo: 'vender', q: m.q, d: m.d, valor: m.valor, sit: m.sit } : { id: m.id, tipo: 'remarcar', data: deIso(m.data) }));
   GASTOS.splice(0, GASTOS.length, ...e.gastos.map(g => ({ tipo: TIPOS[g.tipo] || g.tipo, valor: g.valor })));
   REFAZER.splice(0, REFAZER.length, ...(e.fotos || []));
-  PROM = { livres: [], ultima: null, ...e.promissorias, usadas: [] };
+  PROM = { livres: [], ultima: null, esperando: [], ...e.promissorias, usadas: [] };
   RECADOS.splice(0, RECADOS.length, ...e.recados); CADASTROS = e.cadastros; CORRECOES = (e.correcoes || []).map(x => ({ ...x, valor: x.valor / 100, visto: (() => { try { return JSON.parse(localStorage.getItem('vistos') || '[]').includes(x.id); } catch (_) { return false; } })() }));
   const CAMPO = { telefone: 'Telefone', endereco: 'Endereço', numero: 'Endereço', bairro: 'Endereço', observacao: 'Anotação' };   // a resposta do escritório aos pedidos de mudança
   for (const m of e.mudancas) { const c = cli(m.pessoa); if (c) c.pedido = (CAMPO[m.campo] || m.campo) + (m.estado === 'aceito' ? ': mudado' : m.estado === 'recusado' ? ': recusado' + (m.motivo ? ', ' + m.motivo : '') : ': pedido ao escritório'); }
@@ -65,7 +65,7 @@ function poe(tipo, dados, rotulo) {
   FILA = Fila.adicionar(FILA, tipo, dados); const i = FILA[FILA.length - 1]; i.rotulo = rotulo; i.libera = Date.now() + ESPERA; guardaFila(); setTimeout(sobe, ESPERA + 100); return i.id;
 }
 function poeFotos(d) {   // a foto fica guardada no celular; só no envio vira texto
-  for (const k of ['foto', 'assinatura', 'documento', 'comprovanteEndereco', 'comprovanteRenda']) if (d[k] && d[k].id) d[k] = FOTOS[d[k].id] ? { dataUrl: FOTOS[d[k].id] } : null;
+  for (const k of ['foto', 'assinatura', 'documento', 'comprovanteEndereco', 'comprovanteRenda']) if (d[k] && d[k].id) { if (!FOTOS[d[k].id] && k === 'foto') d.fotoPerdida = true; d[k] = FOTOS[d[k].id] ? { dataUrl: FOTOS[d[k].id] } : null; }   // foto que sumiu do celular: a venda assinada sobe assim mesmo e o escritório cobra
   for (const k of ['venda', 'receber']) if (d[k]) poeFotos(d[k]);
 }
 const enviarItem = i => { const d = structuredClone(i.dados); poeFotos(d); return api('/api/enviar', { id: i.id, tipo: i.tipo, dados: d }); };
@@ -87,8 +87,9 @@ async function sobe() {
 }
 // ================= O número da promissória =================
 // O próximo sai do bloco do vendedor, com ou sem internet: é o seguinte ao último usado. O que está na fila deste celular já conta como usado, então
-// dois lançamentos nunca pegam o mesmo; desfazer tira da fila e o número volta sozinho. Número errado nunca recusa a venda: o escritório é avisado.
-const numeroDe = i => Number(i.tipo === 'venda' ? i.dados.duplicata : /^(numero_promissoria|promissoria_estragou)$/.test(i.tipo) ? i.dados.numero : 0) || 0;
+// dois lançamentos nunca pegam o mesmo; desfazer tira da fila e o número volta sozinho. Venda a prazo só conclui com número do bloco e foto. Pulou um
+// número (usou a 102 e vai lançar a 104), o app pergunta na hora: "E a 103?". Rasurada volta com a via nova, no mesmo número; perdida, só o escritório libera.
+const numeroDe = i => Number(i.tipo === 'venda' ? i.dados.duplicata : /^(numero_promissoria|promissoria_rasurou|promissoria_perdida)$/.test(i.tipo) ? i.dados.numero : 0) || 0;
 const presas = () => new Set([...PROM.usadas, ...FILA.filter(i => i.situacao === 'esperando').map(numeroDe)]);
 const livreNo = n => PROM.livres.some(([a, b]) => n >= a && n <= b) && !presas().has(n);
 function proxima() {
@@ -97,6 +98,9 @@ function proxima() {
   return acha(ult + 1) || acha(0);
 }
 const puladas = n => { const l = [], p = presas(); for (const [a, b] of PROM.livres) for (let x = a; x <= b && x < n && l.length < 3; x++) if (!p.has(x)) l.push(x); return l; };
+const sobram = () => PROM.livres.reduce((s, [a, b]) => s + b - a + 1, 0) - [...presas()].filter(n => PROM.livres.some(([a, b]) => n >= a && n <= b)).length;
+const restam = () => { const n = sobram(); return n > 5 ? '' : n ? `Resta${n > 1 ? 'm' : ''} ${n} promissória${n > 1 ? 's' : ''}. Peça outro bloco` : 'Acabaram as promissórias. Peça outro bloco'; };
+const rasuradas = () => [...new Set([...PROM.esperando, ...FILA.filter(i => i.tipo === 'promissoria_rasurou' && i.situacao === 'esperando').map(numeroDe)])];
 const faltaNumero = c => c.compras.filter(k => k.semNumero && typeof k.venda === 'number' && !FILA.some(i => i.tipo === 'numero_promissoria' && i.situacao === 'esperando' && i.dados.venda === k.venda));
 let TPROM = 0;
 function digitaProm(v) {   // confere na hora: pela lista do celular; com internet, o escritório diz o motivo certo
@@ -104,18 +108,24 @@ function digitaProm(v) {   // confere na hora: pela lista do celular; com intern
   if (n && !livreNo(n) && online()) TPROM = setTimeout(async () => { try { const r = await api('/api/v4/promissoria?numero=' + n); if (est === e && +est.pn === n) { est.pm = { n, serve: r.serve && !presas().has(n), texto: r.texto }; mostrar(1, 'pn'); } } catch (x) {} }, 400);
 }
 const serveProm = n => livreNo(n) || Boolean(est.pm && est.pm.n === n && est.pm.serve);
-const avisoProm = n => !n || serveProm(n) ? '' : presas().has(n) ? `A ${n} já foi usada` : est.pm && est.pm.n === n && est.pm.texto || 'Essa não está no seu bloco';
+const avisoProm = n => !n || serveProm(n) ? '' : rasuradas().includes(n) ? `A ${n} está esperando a via nova` : presas().has(n) ? `A ${n} já foi usada` : est.pm && est.pm.n === n && est.pm.texto || 'Essa não está no seu bloco';
 function folhaProm() {   // trocar o número (na venda) ou informar o que faltou (no Caixa e na ficha)
-  if (est.pe) return folha(`O que houve com a ${est.pe}?`, ['Rasgou', 'Perdi', 'Errei ao preencher'].map(m => botao(m, `estragou(${est.pe},'${m}')`, { sec: 1 })).join(''), 'est.pe=0;mostrar()');
   if (!est.pt && !est.fn) return '';
-  const atual = est.prom || proxima(), n = est.pn === undefined ? 0 : +est.pn, alvo = n || (est.fn ? 0 : atual), av = avisoProm(n), pl = puladas(atual || 0), fecha = 'est.pt=est.fn=0;est.pn=undefined;mostrar()';
+  const atual = est.prom || proxima(), n = est.pn === undefined ? 0 : +est.pn, alvo = n || (est.fn ? 0 : atual), av = avisoProm(n), pl = puladas(atual || 0), fecha = 'est.pt=est.fn=0;est.pn=undefined;mostrar()', ra = rasuradas();
   return folha('Número da promissória', `${campo('Número no papel', `id="pn" type="text" inputmode="numeric" autocomplete="off" placeholder="${!est.fn && atual || '0000'}" oninput="digitaProm(this.value)"`, est.pn || '', 'al-campo__entrada--numero')}${av ? `<p>${sit('critico', av)}</p>` : ''}${!n && pl.length ? `<p class="rotulo">Ficou para trás</p><div class="al-filtros">${pl.map(x => `<button type="button" class="al-bolha" onclick="est.pn='${x}';mostrar()">${x}</button>`).join('')}</div>` : ''}`
-    + botao(av ? 'Confira o número' : alvo ? `Usar a ${alvo}` : 'Digite o número', est.fn ? `informaProm(${est.fn},${alvo})` : `est.prom=${alvo};est.sp=0;${fecha}`, { off: !alvo || !!av })
-    + (livreNo(alvo) ? botao(`A ${alvo} estragou`, `est.pe=${alvo};mostrar()`, { sec: 1 }) : '') + (est.fn ? '' : botao('Vender sem o número', `est.sp=1;est.prom=${n || 0};${fecha}`, { sec: 1 })), fecha);
+    + botao(av ? 'Confira o número' : alvo ? `Usar a ${alvo}` : 'Digite o número', est.fn ? `informaProm(${est.fn},${alvo})` : `est.prom=${alvo};${fecha};setTimeout(()=>document.querySelector('.cade')?.scrollIntoView({block:'center'}),60)`, { off: !alvo || !!av })
+    + (livreNo(alvo) ? `<div class="lado">${botao(`A ${alvo} rasurou`, `tiraProm(${alvo},1)`, { sec: 1 })}${botao(`Perdi a ${alvo}`, `tiraProm(${alvo})`, { sec: 1 })}</div>` : '') + (ra.length ? `<p class="apoio-m">Esperando a via nova: ${ra.slice(0, 5).join(', ')}</p>` : ''), fecha);
 }
-function estragou(n, motivo) { poe('promissoria_estragou', { numero: n, motivo }, `Promissória ${n} estragou`); if (est.prom === n) est.prom = 0; est.pe = 0; est.pn = undefined; mostrar(); toast(`${n} anotada. A próxima é a ${proxima() || 'do bloco novo'}`); }
+function tiraProm(n, rasurou) {   // um toque, com Desfazer: o escritório fica sabendo e o número sai da vez
+  const era = est.prom, i = poe(rasurou ? 'promissoria_rasurou' : 'promissoria_perdida', { numero: n }, `Promissória ${n} ${rasurou ? 'rasurada' : 'perdida'}`); if (est.prom === n) est.prom = 0; est.pn = undefined; est.pt = 0; mostrar();
+  toast(rasurou ? `O escritório reimprime a ${n}` : `A ${n} não serve mais`, () => { if (!FILA.some(x => x.id === i && x.libera > Date.now())) return toast('Já foi para o escritório'); FILA = FILA.filter(x => x.id !== i); guardaFila(); if (era === n) est.prom = n; mostrar(); });
+}
 function informaProm(venda, n) { const c = CLIENTES.find(x => x.compras.some(k => k.venda === venda)); poe('numero_promissoria', { venda, numero: n }, `Promissória ${n} de ${c.nome}`); const k = c.compras.find(x => x.venda === venda); k.prom = n; est = {}; mostrar(); toast('Número guardado'); }
-const linhaProm = () => { const n = est.sp ? 0 : est.prom || proxima(); return `<section class="al-cartao"><div class="produto"><div><b>${n ? 'Promissória nº ' + n : 'Promissória sem número'}</b>${n ? '' : '<span>o escritório é avisado</span>'}</div>${botao(n ? 'Trocar' : 'Digitar', 'est.pt=1;mostrar()', { sec: 1 })}</div></section>`; };
+const linhaProm = () => {
+  const n = est.prom || proxima(), x = puladas(n || 0)[0], r = restam();
+  return `<section class="al-cartao"><div class="produto"><div><b>${n ? 'Promissória nº ' + n : 'Sem promissória'}</b>${r ? `<span class="ruim">${r}</span>` : ''}</div>${n ? botao('Trocar', 'est.pt=1;mostrar()', { sec: 1 }) : ''}</div></section>`
+    + (x ? `<section class="al-cartao cade"><b>E a ${x}?</b>${botao(`Usar a ${x}`, `est.prom=${x};mostrar()`, { sec: 1 })}<div class="lado">${botao(`A ${x} rasurou`, `tiraProm(${x},1)`, { sec: 1 })}${botao(`Perdi a ${x}`, `tiraProm(${x})`, { sec: 1 })}</div></section>` : '');
+};
 const amigavel = i => { const e = (i.erros || [''])[0] || '';
   if (i.tipo === 'fechar_dia' && /texto assinado|não traz/i.test(e)) return 'O valor do caixa mudou depois que você assinou, porque um lançamento não foi aceito ou foi desfeito. Feche o dia de novo.';
   if (/foto/i.test(e) && i.tipo === 'despesa') return 'Esse gasto precisa da foto da nota. Lance de novo com a foto, ou diga que não tem a nota.';
@@ -151,7 +161,7 @@ const vencido = c => soma(abertas(c).filter(devida));   // o que há para recebe
 const total = c => soma(abertas(c));
 const atraso = c => abertas(c).reduce((m, a) => a.venc ? Math.max(m, dias(a.venc)) : m, 0);   // dias de atraso só de vencimento de verdade, nunca da data da compra
 const telOk = c => c.telOk;
-const rotuloRota = r => r ? 'Rota ' + r : (NOME || 'Minha rota');
+const rotuloRota = r => r ? 'Rota ' + r : MINHAS.length > 1 ? 'Todas as rotas' : 'Minha rota';   // rota 0 = todas as dele
 const doDia = (c, t) => MOV.filter(m => m.id === c.id && (!t || m.tipo === t));
 const valorDe = l => l.reduce((s, m) => s + m.valor, 0), cestas = l => { const q = l.reduce((s, m) => s + m.q, 0); return q + (q > 1 ? ' cestas' : ' cesta'); };
 const pendente = c => c.compras.some(naLista) && (!c.visita || c.visita <= HOJE);
@@ -162,7 +172,11 @@ const pode = c => {
   if (at > 30) return { ok: 0, m: `Deve há ${at} dias` };
   return n > 0 ? { ok: 1, m: n > 1 ? `até ${n} cestas` : 'até 1 cesta', n } : { ok: 0, m: 'Já levou hoje' };
 };
-const daRota = r => CLIENTES.filter(c => c.rota === r && (pendente(c) || feito(c))).sort((a, b) => a.bairro.localeCompare(b.bairro) || a.rua.localeCompare(b.rua, 'pt', { numeric: true }));
+const ORDEM = new Intl.Collator('pt', { numeric: true, sensitivity: 'base' });
+const daRota = r => CLIENTES.filter(c => (r ? c.rota === r : MINHAS.includes(c.rota)) && (pendente(c) || feito(c))).sort((a, b) => ORDEM.compare(a.bairro, b.bairro) || ORDEM.compare(a.rua, b.rua));   // bairro, rua e número
+// O bairro da lista: o mesmo nome escrito com ou sem acento e maiúscula é um bairro só. Quem não tem data nenhuma fica num grupo à parte, no fim.
+const BAIRROS = new Map(), chaveB = b => { if (!BAIRROS.has(b)) BAIRROS.set(b, sem(b).trim().replace(/\s+/g, ' ')); return BAIRROS.get(b); };
+const bairroDe = c => semData(c) && !feito(c) ? '~' : chaveB(c.bairro) || '?', nomeB = (k, c) => k === '~' ? 'Sem data' : k === '?' ? 'Sem bairro' : c.bairro.trim();
 const recebidos = f => MOV.filter(m => m.tipo === 'receber' && (!f || m.forma === f));
 const entregar = () => valorDe(recebidos('Dinheiro')) - valorDe(GASTOS);
 const DOC_FOTO = { promissoria: 'da promissória', pix: 'do Pix', cupom: 'do papel do cartão', nota: 'da nota' };
@@ -174,6 +188,7 @@ const resolver = () => [
   ...CLIENTES.flatMap(c => faltaFoto(c).map(k => ({ t: 'Falta a foto da promissória', d: c.nome, f: 'V' + k.venda, b: 'Tirar' }))),
   ...REFAZER.map(x => ({ t: 'Tire outra foto ' + DOC_FOTO[x.doc], d: [x.cliente, x.texto].filter(Boolean).join(': '), f: 'A' + x.anexo, b: 'Tirar' })),
   ...(proxima() ? CLIENTES.flatMap(c => faltaNumero(c).map(k => ({ t: 'Falta o número da promissória', d: c.nome, b: 'Informar', a: `est.fn=${k.venda};mostrar()` }))) : []),
+  ...(restam() && (PROM.ultima || PROM.livres.length) ? [{ t: restam(), d: 'O escritório já foi avisado' }] : []),
   ...MOV.filter(m => m.sit === 'nao').map(m => ({ t: `${m.forma} de ${R0(m.valor)} não caiu`, d: cli(m.id).nome, b: 'Ver', a: `vai('#ficha/${m.id}')` })),
   ...(FILA.some(i => i.situacao === 'esperando' && (!i.libera || i.libera < Date.now())) ? [{ t: 'Esperando sinal', d: FILA.filter(i => i.situacao === 'esperando').length + ' lançamento(s) ainda no celular' }] : []),
 ];
@@ -239,6 +254,7 @@ function abas(a) {
   return `<nav class="al-abas" aria-label="Partes do app">${x('cobranca', 'Cobrança', 'lista')}${x('clientes', 'Clientes', 'buscar')}${x('recados', 'Recados', 'recado', RECADOS.filter(r => !r.resposta).length)}${x('caixa', 'Caixa', 'caixa', resolver().length)}</nav>`;
 }
 const tela = (c, rod, aba) => `<div class="al-app">${c}<div class="al-fixo">${rod ? `<footer class="al-rodape">${rod}</footer>` : ''}${aba ? abas(aba) : ''}</div></div>`;
+const aReceber = c => { const v = vencido(c), p = v ? null : abertas(c).find(a => !antiga(a.v)); return v || (p ? falta(p) : 0); };   // o valor grande da linha; o do bairro é a soma deles
 function situacao(c) {   // o mesmo valor e o mesmo texto em qualquer lista
   const v = vencido(c), at = atraso(c), p = abertas(c).find(a => !antiga(a.v)), dm = c.visita;
   if (v && dm && dm > HOJE) return [R0(v), 'volta ' + dd(dm)];
@@ -253,8 +269,8 @@ function resumoDia(c) {
 }
 function linha(c, dia, rua, rota) {
   if (!MINHAS.includes(c.rota)) return `<div class="lin"><div class="lin__t"><b>${c.nome}</b><span>Cliente da rota ${c.rota}</span></div></div>`;
-  const [a, b, ruim] = dia ? resumoDia(c) : situacao(c);
-  return `<a class="lin" href="#ficha/${c.id}"${dia && dosLanc(c).length ? ' onclick="PRE={corr:1}"' : ''}><div class="lin__t"><b>${esc(c.nome)}${doCliente(c.id).length ? ic('recado', 1) : ''}</b><span>${rota && MINHAS.length > 1 ? `Rota ${c.rota} · ` : ''}${esc(c.rua)}${rua ? '' : ' · ' + esc(c.bairro)}</span></div><div class="lin__v"><b>${a}</b><span class="${ruim ? 'ruim' : ''}">${b}</span></div></a>`;
+  const [a, b, ruim] = dia ? resumoDia(c) : situacao(c), tudo = !dia && rua ? total(c) : 0;   // na Cobrança: o vencido até hoje e, menor, a dívida inteira quando for diferente
+  return `<a class="lin" href="#ficha/${c.id}"${dia && dosLanc(c).length ? ' onclick="PRE={corr:1}"' : ''}><div class="lin__t"><b>${esc(c.nome)}${doCliente(c.id).length ? ic('recado', 1) : ''}</b><span>${rota && MINHAS.length > 1 ? `Rota ${c.rota} · ` : ''}${esc(c.rua)}${rua ? '' : ' · ' + esc(c.bairro)}</span></div><div class="lin__v"><b>${a}</b><span class="${ruim ? 'ruim' : ''}">${b}</span>${tudo && R0(tudo) !== a ? `<small>total ${R0(tudo)}</small>` : ''}</div></a>`;
 }
 function datas(venda) {   // sempre em ordem, com o dia certo na frente
   const prox = d => { const m = n => new Date(HOJE.getFullYear(), HOJE.getMonth() + n, d); return m(0) > mais(HOJE, 6) ? m(0) : m(1); }, v = venda ? d => d : util;
@@ -289,25 +305,34 @@ const gps = () => new Promise(ok => {
   navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); ok({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: Math.round(p.coords.accuracy) }); }, () => { clearTimeout(t); ok(null); }, { enableHighAccuracy: true, timeout: 2400, maximumAge: 60000 });
 });
 
+// Abre um bairro e fecha o outro; o nome dele fica à vista, no alto, mesmo quando o de cima encolhe
+function abreBairro(k) { ABERTO = ABERTO === k ? '' : k; mostrar(); noAlto(k); }
+const noAlto = k => { const b = [...document.querySelectorAll('.bairro')].find(x => x.dataset.b === k); if (b) b.scrollIntoView({ block: 'start' }); };
 // ================= Telas =================
 const TELAS = {
   cobranca() {
-    const t = daRota(ROTA), falt = t.filter(c => !feito(c)), l = VER === 'falta' ? falt : t.filter(feito), por = {};
-    l.forEach(c => (por[semData(c) ? 'Sem data' : c.bairro] = por[semData(c) ? 'Sem data' : c.bairro] || []).push(c));
+    // Bairros fechados, um aberto por vez; o terminado vai para o fim com ✓. Só o bairro aberto vira linha na tela: 600 clientes não pesam no celular fraco.
+    const t = daRota(ROTA), falt = t.filter(c => !feito(c)), l = VER === 'falta' ? falt : t.filter(feito), q = sem(est.qc || '').trim(), gs = new Map();
+    for (const c of VER === 'falta' ? t : l) { const k = bairroDe(c), g = gs.get(k) || { k, n: nomeB(k, c), f: [], ok: [], v: 0 }; if (feito(c)) g.ok.push(c); else { g.f.push(c); g.v += aReceber(c); } gs.set(k, g); }
+    const G = [...gs.values()].sort((a, b) => !a.f.length - !b.f.length || (a.k === '~') - (b.k === '~')), um = G.length === 1, velhas = CLIENTES.filter(c => ROTA ? c.rota === ROTA : MINHAS.includes(c.rota)).reduce((s, c) => s + c.compras.filter(k => k.pagoC < k.valorC && antiga(k)).length, 0);
+    const lins = x => x.map(c => linha(c, feito(c), 1, !ROTA)).join(''), bairro = g => { const ab = um || ABERTO === g.k, n = VER === 'falta' ? g.f.length : g.ok.length;
+      return `<button type="button" class="bairro" aria-expanded="${ab}" data-b="${esc(g.k)}" onclick="abreBairro(this.dataset.b)"><span><b>${esc(g.n)}</b><small>${n ? `${VER === 'falta' ? n > 1 ? 'faltam' : 'falta' : ''} ${n}` : `${g.ok.length} feito${g.ok.length > 1 ? 's' : ''}`}</small></span>${n ? VER === 'falta' ? `<b class="val">${R0(g.v)}</b>` : '' : ic('certo')}<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>${ab ? lins(VER === 'falta' && g.f.length ? g.f : g.ok) : ''}`; };
+    const achou = q.length > 1 ? t.filter(c => sem(c.nome + ' ' + c.rua).includes(q)) : null;
     const s = (k, x) => `<button type="button" aria-pressed="${VER === k}" onclick="VER='${k}';mostrar();scrollTo(0,0)">${x}</button>`;
     return tela(`<header class="topo"><div class="topo__linha"><button type="button" class="topo__rota" onclick="est.rota=1;mostrar()">${rotuloRota(ROTA)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button><span class="topo__cod">${SEM[HOJE.getDay()]} ${dd(HOJE)}</span></div></header>
       <div class="segs">${s('falta', `Faltam ${falt.length}`)}${s('feitos', `Feitos ${t.length - falt.length}`)}</div>
-      <main class="lista-cob">${VER === 'falta' && l.length ? '<p class="porque">Para receber hoje: atrasados e marcados para hoje</p>' : ''}${Object.keys(por).sort((a, b) => (a === 'Sem data') - (b === 'Sem data')).map(b => `<h2 class="bairro">${esc(b)}</h2>${por[b].map(c => linha(c, VER === 'feitos', 1)).join('')}`).join('') || `<p class="al-vazio al-forte">${!MINHAS.length ? 'Sem rota hoje. Fale com o escritório.' : VER === 'falta' ? 'Rota terminada' : 'Nenhum ainda'}</p>`}</main>`
-      + (est.rota ? folha('Qual rota?', MINHAS.map(r => botao(`${rotuloRota(r)} · faltam ${daRota(r).filter(c => !feito(c)).length}`, `ROTA=${r};VER='falta';est={};mostrar();scrollTo(0,0)`, { sec: r !== ROTA })).join(''), 'est.rota=0;mostrar()') : ''), '', 'cobranca');
+      ${t.length ? `<div class="busca busca--lista">${ic('buscar')}<input id="qc" class="al-campo__entrada" type="search" autocomplete="off" aria-label="Nome ou rua" placeholder="Nome ou rua" value="${esc(est.qc)}" oninput="est.qc=this.value;mostrar(1)">${est.qc ? `<button type="button" class="fecha-x" aria-label="Limpar a busca" onclick="est.qc='';mostrar();document.getElementById('qc').focus()">${X}</button>` : ''}</div>` : ''}
+      <main class="lista-cob">${achou ? lins(achou.slice(0, 40)) + (achou.length > 40 ? `<p class="porque">Mais ${achou.length - 40}. Continue digitando.</p>` : '') || '<p class="al-vazio al-forte">Não achei na lista de hoje</p>' : l.length || VER === 'falta' && G.length ? G.map(bairro).join('') + (VER === 'falta' && velhas ? `<p class="porque">${velhas > 1 ? `Mais ${velhas.toLocaleString('pt-BR')} dívidas antigas, só na ficha` : 'Mais 1 dívida antiga, só na ficha'}</p>` : '') : `<p class="al-vazio al-forte">${!MINHAS.length ? 'Sem rota hoje. Fale com o escritório.' : VER === 'falta' ? 'Ninguém para hoje' : 'Nenhum ainda'}</p>`}</main>`
+      + (est.rota ? folha('Qual rota?', (MINHAS.length > 1 ? [0, ...MINHAS] : MINHAS).map(r => botao(`${rotuloRota(r)} · faltam ${daRota(r).filter(c => !feito(c)).length}`, `ROTA=${r};VER='falta';ABERTO='';est={};mostrar();scrollTo(0,0)`, { sec: r !== ROTA })).join(''), 'est.rota=0;mostrar()') : ''), '', 'cobranca');
   },
 
   clientes() {
     const q = (est.q || '').trim(), d = so(q), n = /^[\d\s().\-]+$/.test(q);
-    const meus = CLIENTES.filter(c => MINHAS.includes(c.rota)).sort((a, b) => a.nome.localeCompare(b.nome)), l = q.length < 3 ? meus : CLIENTES.filter(c => n ? (so(c.cpf).includes(d) || so(c.tel).includes(d)) : sem(c.nome + ' ' + c.rua + ' ' + c.bairro).includes(sem(q)));
-    const lista = x => `<section class="al-cartao al-lista">${x.slice(0, 50).map(c => linha(c, 0, 0, 1)).join('')}</section>`, cads = cadastrosVis().filter(c => c.estado !== 'aceito' || !c.pessoa || !cli(c.pessoa)).slice(0, 5), cadsHtml = q.length < 3 && cads.length ? `<h2 class="bloco-titulo">Cadastros em análise</h2><section class="al-cartao al-lista">${cadastrosVis().slice(0, 5).map((c, i) => `<a class="lin" href="#resposta/${i}"><div class="lin__t"><b>${esc(c.nome)}</b></div><div class="lin__v"><span class="${c.estado === 'recusado' ? 'ruim' : ''}">${{ enviando: 'mandando', esperando: 'esperando', aceito: 'aceito', recusado: 'não aceito' }[c.estado]}</span></div></a>`).join('')}</section>` : '';
+    const l = q.length < 2 ? [] : CLIENTES.filter(c => n ? (so(c.cpf).includes(d) || so(c.tel).includes(d)) : sem(c.nome + ' ' + c.rua + ' ' + c.bairro).includes(sem(q))).sort((a, b) => a.nome.localeCompare(b.nome));
+    const lista = x => `<section class="al-cartao al-lista">${x.slice(0, 30).map(c => linha(c, 0, 0, 1)).join('')}</section>${x.length > 30 ? `<p class="porque">Mais ${x.length - 30}. Continue digitando</p>` : ''}`;
     const fora = est.remoto && est.remoto.q === q ? est.remoto.itens.filter(x => !CLIENTES.some(c => c.id === x.codigo)) : [], foraHtml = fora.length ? `<h2 class="bloco-titulo">De outra rota</h2><section class="al-cartao al-lista">${fora.slice(0, 10).map(x => `<div class="lin"><div class="lin__t"><b>${esc(x.nome)}</b><span>${esc(x.endereco)}</span></div></div>`).join('')}</section>` : '';
     return tela(topo('Clientes') + `<main class="al-corpo"><div class="busca">${ic('buscar')}<input id="q" class="al-campo__entrada" type="search" autocomplete="off" aria-label="Nome, rua, telefone ou CPF" placeholder="Nome, rua, telefone, CPF" value="${esc(est.q)}" oninput="est.q=this.value;mostrar(1);buscaFora()">${est.q ? `<button type="button" class="fecha-x" aria-label="Limpar a busca" onclick="est.q='';mostrar();document.getElementById('q').focus()">${X}</button>` : ''}</div>
-      ${q.length < 3 ? `${cadsHtml}<h2 class="bloco-titulo">${l.length.toLocaleString('pt-BR')} clientes das suas rotas</h2>${l.length > 50 ? '<p class="porque">Digite o nome, a rua ou o telefone para achar</p>' : ''}${lista(l)}` : l.length ? lista(l) + foraHtml : fora.length ? foraHtml : `<section class="al-cartao al-vazio"><p class="al-forte">Não achei</p></section>`}</main>`,
+      ${q.length < 2 ? '' : l.length ? lista(l) + foraHtml : fora.length ? foraHtml : `<section class="al-cartao al-vazio"><p class="al-forte">Não achei</p></section>`}</main>`,
       (NOVO.cpf || NOVO.nome ? `<section class="al-cartao"><p class="al-forte">Cadastro começado${NOVO.nome ? ': ' + esc(NOVO.nome) : ''}</p>${botao('Continuar', `vai('#novo/${NOVO.passo || 0}')`)}${botao('Apagar', `NOVO={};guardaRascunho();mostrar()`, { sec: 1 })}</section>` : '') + botao('Cliente novo', `NOVO={};vai('#novo/0')`, { ic: 'novo', sec: 1 }), 'clientes');
   },
 
@@ -387,7 +412,7 @@ const TELAS = {
       ${p.ok && k.q > p.n ? `<p>${sit('atencao', `O limite é ${p.m}`)}</p>` : ''}
       <div class="al-filtros">${[['prazo', '2 parcelas'], ['vista', 'À vista']].map(([x, y]) => `<button type="button" class="al-bolha" aria-pressed="${vista === (x === 'vista')}" onclick="est.plano='${x}';mostrar()">${y}</button>`).join('')}</div>
       ${vista ? '' : `<p class="rotulo">Quando paga a primeira?</p>${datas(1)}${k.q ? `<p class="al-forte">${dd(d)} e ${dd(mesQueVem(d))}, ${R0(k.tot / 2)} cada</p>` : ''}${linhaProm()}${foto('foto', 'Foto da promissória')}`}</main>` + folhaProm(),
-      !k.q ? botao('Escolha a cesta', '', { off: 1 }) : vista ? botao(`Receber ${R0(k.tot)}`, `VENDA={id:${id},...carrinho(est),pv:est.pv};vai('#receber/${id}/venda')`) : botao(`Vender ${R0(k.tot)}`, `venderJa(${id})`));
+      !k.q ? botao('Escolha a cesta', '', { off: 1 }) : vista ? botao(`Receber ${R0(k.tot)}`, `VENDA={id:${id},...carrinho(est),pv:est.pv};vai('#receber/${id}/venda')`) : !(est.prom || proxima()) ? botao('Sem promissória não vende a prazo', '', { off: 1 }) : est.foto ? botao(`Vender ${R0(k.tot)}`, `venderJa(${id})`) : botao('Falta a foto da promissória', '', { off: 1 }));
   },
 
   alterar(id, o) {
@@ -401,19 +426,20 @@ const TELAS = {
   feito(id) {
     const c = cli(id), u = ULTIMO; if (!u || u.id != id) { setTimeout(() => troca('#ficha/' + id)); return ''; }
     const l = daRota(ROTA), k = l.indexOf(c), prox = [...l.slice(k + 1), ...l.slice(0, k + 1)].find(x => !feito(x) && x !== c), resto = u.tipo === 'receber' && pendente(c), vd = u.tipo === 'receber' && !resto && !u.venda && pode(c).ok;
-    const naEspera = DESFAZ && FILA.some(x => x.id === DESFAZ.item && x.libera > Date.now()), sf = faltaFoto(c).find(k => k.dataIso === iso(HOJE));
+    const naEspera = DESFAZ && FILA.some(x => x.id === DESFAZ.item && x.libera > Date.now());
     const sair = ORIGEM === '#cobranca' ? prox ? [`Próximo: ${dois(prox)}`, '#ficha/' + prox.id] : ['Voltar para a lista', '#cobranca'] : ORIGEM === '#clientes' ? ['Outro cliente', '#clientes'] : ['Voltar ao caixa', '#caixa'];
-    return tela(`<header class="topo"><div class="topo__linha"><h1>Pronto</h1>${naEspera ? '<button type="button" class="topo__acao" onclick="desfazer()">Desfazer</button>' : '<button type="button" class="topo__acao" onclick="est.corr=1;mostrar()">Pedir correção</button>'}</div></header><main class="al-corpo al-corpo--passo feito"><p class="al-resposta al-situacao al-situacao--bom">${u.t}</p><p class="numerao">${u.v}</p>${u.d ? `<p class="al-forte">${esc(u.d)}</p>` : ''}<p class="quem">${esc(c.nome)}</p>${u.prom ? `<p class="al-forte">Promissória ${u.prom}</p>` : ''}${resto ? `<p class="al-forte">Falta ${R0(vencido(c))}</p>` : ''}${sf ? `<p>${sit('atencao', 'Falta a foto da promissória')}</p>${botaoFoto(sf.venda)}` : ''}</main>` + folhaCorrecao(id),
+    return tela(`<header class="topo"><div class="topo__linha"><h1>Pronto</h1>${naEspera ? '<button type="button" class="topo__acao" onclick="desfazer()">Desfazer</button>' : '<button type="button" class="topo__acao" onclick="est.corr=1;mostrar()">Pedir correção</button>'}</div></header><main class="al-corpo al-corpo--passo feito"><p class="al-resposta al-situacao al-situacao--bom">${u.t}</p><p class="numerao">${u.v}</p>${u.d ? `<p class="al-forte">${esc(u.d)}</p>` : ''}<p class="quem">${esc(c.nome)}</p>${u.prom ? `<p class="al-forte">Promissória ${u.prom}</p>` : ''}${resto ? `<p class="al-forte">Falta ${R0(vencido(c))}</p>` : ''}</main>` + folhaCorrecao(id),
       resto ? botao('Marcar o dia do resto', `troca('#remarcar/${id}')`) : (ORIGEM === '#cobranca' && prox ? `<div class="lado">${botao('Voltar para a lista', `troca('#cobranca')`, { sec: 1 })}${botao(sair[0], `troca('${sair[1]}')`)}</div>` : botao(sair[0], `troca('${sair[1]}')`)) + (vd ? botao(`Vender para ${primeiro(c)}`, `troca('#vender/${id}')`, { sec: 1 }) : ''));
   },
 
   recados() {
+    const cads = cadastrosVis().slice(0, 5), cadsHtml = cads.length ? `<h2 class="bloco-titulo">Cadastros mandados</h2><section class="al-cartao al-lista">${cads.map((c, i) => `<a class="lin" href="#resposta/${i}"><div class="lin__t"><b>${esc(c.nome)}</b></div><div class="lin__v"><span class="${c.estado === 'recusado' ? 'ruim' : ''}">${{ enviando: 'mandando', esperando: 'esperando', aceito: 'aceito', recusado: 'não aceito' }[c.estado]}</span></div></a>`).join('')}</section>` : '';
     const ab = RECADOS.filter(r => !r.resposta), ok = RECADOS.filter(r => r.resposta), FEZ = { cobranca: ['Receber', 'receber'], visita: ['Remarcar', 'remarcar'] };   // recado de cadastro (mudou de casa, telefone novo...) e aviso só abrem o cliente: "Ver cliente"
     const acao = r => { const c = r.pessoa && cli(r.pessoa), f = FEZ[r.tipo]; if (!c) return botao('Entendi', `respondeRecado(${r.id},'ja_fiz')`, { sec: 1 }); return botao(f ? f[0] : 'Ver cliente', f ? `ORIGEM='#recados';fazer(${c.id},'${f[1]}')` : `vai('#ficha/${c.id}')`, { sec: 1 }); };
     const grupo = (tit, x) => x.length ? `<h2 class="bloco-titulo">${tit}</h2><section class="al-cartao al-lista">${x.map(r => { const c = r.pessoa && cli(r.pessoa), miolo = c ? `<b>${esc(c.nome)}</b><small class="diz">${esc(r.texto)}</small>` : `<b>${esc(r.texto)}</b>`;
       return `<div class="menu rec">${c ? `<a href="#ficha/${c.id}">${miolo}</a>` : `<span>${miolo}</span>`}${acao(r)}</div>`; }).join('')}</section>` : '';
     const NOMES = { ja_fiz: 'feito', vou_hoje: 'vou hoje', vou_amanha: 'vou amanhã', nao_deu: 'não deu' };
-    return tela(topo('Recados') + `<main class="al-corpo">${grupo('Clientes', ab.filter(r => r.pessoa))}${grupo('Escritório', ab.filter(r => !r.pessoa))}${ab.length ? '' : '<section class="al-cartao al-vazio"><p class="al-forte">Nenhum recado</p></section>'}
+    return tela(topo('Recados') + `<main class="al-corpo">${grupo('Clientes', ab.filter(r => r.pessoa))}${grupo('Escritório', ab.filter(r => !r.pessoa))}${ab.length ? '' : '<section class="al-cartao al-vazio"><p class="al-forte">Nenhum recado</p></section>'}${cadsHtml}
       ${ok.length ? `<h2 class="bloco-titulo">Respondidos</h2><div>${ok.map(r => `<p class="respondido">${ic('certo', 1)}<span>${r.cliente ? esc(r.cliente.split(' ')[0]) + ': ' : ''}${esc(r.texto)} (${NOMES[r.resposta] || r.resposta})</span></p>`).join('')}</div>` : ''}</main>` + folhaNao(), '', 'recados');
   },
 
@@ -445,7 +471,7 @@ const TELAS = {
   },
 
   caixa() {
-    const ico = { Dinheiro: 'dinheiro', Pix: 'pix', 'Cartão': 'cartao', 'Vale-alimentação': 'vale' }, rs = resolver(), v = MOV.filter(m => m.tipo === 'vender'), vm = VALES_MES, outras = Object.keys(ico).filter(k => k !== 'Dinheiro' && recebidos(k).length), nf = MINHAS.flatMap(daRota).filter(c => !feito(c)).length;
+    const ico = { Dinheiro: 'dinheiro', Pix: 'pix', 'Cartão': 'cartao', 'Vale-alimentação': 'vale' }, rs = resolver(), v = MOV.filter(m => m.tipo === 'vender'), vm = VALES_MES, outras = Object.keys(ico).filter(k => k !== 'Dinheiro' && recebidos(k).length), nf = daRota(0).filter(c => !feito(c)).length;
     const lin = (i, t, val, h) => `<${h ? `a href="${h}"` : 'div'} class="forma">${ic(i)}<span><b>${t}</b></span><b class="val">${val}</b></${h ? 'a' : 'div'}>`;
     return tela(topo('Caixa', '', FECHADO ? `<button type="button" class="topo__acao" onclick="reabre()">Abrir de novo</button>` : '') + `<section class="entregar"><p>${entregar() < 0 ? 'A empresa te deve' : 'Entregar em dinheiro'}</p>${grande(Math.abs(entregar()))}${FECHADO ? (MUDOU ? `<p>${sit('critico', `O caixa mudou depois que você assinou: assinou ${RT(MUDOU.assinou)}, agora é ${RT(MUDOU.agora)}. Abra de novo e assine o valor certo.`)}</p>` : `<p>${sit('bom', 'Fechado e assinado')}</p>`) : ''}</section>
       <main class="al-corpo">
@@ -461,7 +487,7 @@ const TELAS = {
   },
 
   forma(k) {
-    k = decodeURIComponent(k); const l = k === 'Vendas' ? MOV.filter(m => m.tipo === 'vender') : recebidos(k), tx = { conferindo: 'conferindo', caiu: 'caiu', nao: 'não caiu', semfoto: 'falta a foto', papel: 'conferido', '': '' };
+    k = decodeURIComponent(k); const l = k === 'Vendas' ? MOV.filter(m => m.tipo === 'vender') : recebidos(k), tx = { conferindo: 'conferindo', caiu: 'caiu', nao: 'não caiu', papel: 'conferido', '': '' };
     return tela(topo(k, '#caixa') + `<main class="lista-cob">${l.map(m => { const c = cli(m.id); return `<a class="lin" href="#ficha/${c.id}" onclick="PRE={corr:1,cop:${m.op || 0}}"><div class="lin__t"><b>${esc(c.nome)}</b><span class="${/nao|semfoto/.test(m.sit) ? 'ruim' : ''}">${k === 'Vendas' ? m.d : tx[m.sit] || esc(c.rua)}</span></div><div class="lin__v"><b>${R0(m.valor)}</b></div></a>`; }).join('')}</main>`);
   },
 
@@ -596,10 +622,10 @@ function remarcarJa(id) {
 async function venderJa(id) {
   if (EM_ENVIO) return; EM_ENVIO = 1;
   try {
-    const c = cli(id), k = carrinho(est), prom = est.prom || (est.sp ? null : proxima()), semN = est.sp || !prom, data = est.data, v = deIso(data), foto = est.foto ? { id: est.foto } : null, local = await gps(); guarda(id); c.n++;
+    const c = cli(id), k = carrinho(est), prom = est.prom || proxima(), data = est.data, v = deIso(data), foto = { id: est.foto }, local = await gps(); guarda(id); c.n++;
     c.compras.unshift(refaz({ venda: 'novo' + Date.now(), dataIso: iso(HOJE), data: HOJE, valorC: centavos(k.tot), pagoC: 0, parcelas: 2, venc: [data, iso(mesQueVem(v))], d: k.d, meu: true, visita: v })); recalcula(c);
-    DESFAZ.item = poe('venda', dadosVenda(c, k, { cond: 2, forma: 1, venc1: data, local, foto, prom }), `Vender ${k.d} para ${c.nome}`); c.compras[0].fila = DESFAZ.item; c.compras[0].semFoto = !foto; if (semN) c.compras[0].semNumero = true; else c.compras[0].prom = prom; fechaRecado(c.id, 'cadastro');
-    registra(id, { tipo: 'vender', q: k.q, d: k.d, valor: k.tot, sit: foto ? '' : 'semfoto' }, 'Vendido', R0(k.tot), { d: `${k.d}: ${dd(v)} e ${dd(mesQueVem(v))}`, prom: semN ? 'sem o número' : 'nº ' + prom });
+    DESFAZ.item = poe('venda', dadosVenda(c, k, { cond: 2, forma: 1, venc1: data, local, foto, prom }), `Vender ${k.d} para ${c.nome}`); c.compras[0].fila = DESFAZ.item; c.compras[0].prom = prom; fechaRecado(c.id, 'cadastro');
+    registra(id, { tipo: 'vender', q: k.q, d: k.d, valor: k.tot, sit: '' }, 'Vendido', R0(k.tot), { d: `${k.d}: ${dd(v)} e ${dd(mesQueVem(v))}`, prom: 'nº ' + prom });
   } finally { EM_ENVIO = 0; }
 }
 async function mandaTeste(id) {   // o robô do WhatsApp manda a mensagem; chegou (dois tiques) = telefone testado
@@ -653,7 +679,7 @@ async function abreFim() {   // com sinal, o que está no celular sobe ANTES de 
   est.fim = 1; mostrar();
 }
 const contei = () => so(est.cv) ? num(est.cv) : entregar();   // o que o vendedor contou; sem contar, o que o caixa pede
-function verFaltam() { const r = MINHAS.find(x => daRota(x).some(c => !feito(c))); if (r != null) ROTA = r; VER = 'falta'; vai('#cobranca'); }
+function verFaltam() { const r = MINHAS.find(x => daRota(x).some(c => !feito(c))); if (r != null) ROTA = r; VER = 'falta'; ABERTO = ''; vai('#cobranca'); }
 function fecharJa() {
   const pede = reais(centavos(entregar())), v = reais(centavos(contei())), a = assinou();
   poe('fechar_dia', { data: iso(HOJE), contado: v, texto: v === pede ? textoFecha(v) : `Entreguei ${RT(v)} em dinheiro ao escritório em ${dataBR(HOJE)}. O caixa do dia pede ${RT(pede)}: ${v < pede ? 'faltam' : 'sobram'} ${RT(Math.abs(reais(centavos(v - pede))))}.`, assinatura: { id: a }, ...(REABRE ? { documento: DOC, motivo: 'Dia reaberto para lançar mais' } : {}) }, 'Fechar o dia');
@@ -709,11 +735,11 @@ function vigiaVoltar() {   // com uma janela aberta, o voltar do celular fecha a
 // A última cópia fica no celular: o app abre sem sinal e a fila que não subiu continua valendo
 let TSALVA = 0;
 function guardaRascunho() { try { localStorage.setItem('rascunho-v4', JSON.stringify({ hash: location.hash, est, NOVO })); } catch (e) {} }   // o navegador barato fecha quando a câmera abre: o que foi digitado fica no celular
-function salva() { guardaRascunho(); clearTimeout(TSALVA); TSALVA = setTimeout(() => { try { localStorage.setItem(CHAVE, JSON.stringify({ HOJE, CLIENTES, MOV, GASTOS, PRODUTOS, FECHADO, DOC, REABRE, VALES_MES, NOME, ROTA, MINHAS, ORIGEM, RECENTES, RECADOS, CARIMBO, PROM, REFAZER })); } catch (e) {} }, 300); }
+function salva() { guardaRascunho(); clearTimeout(TSALVA); TSALVA = setTimeout(() => { try { localStorage.setItem(CHAVE, JSON.stringify({ HOJE, CLIENTES, MOV, GASTOS, PRODUTOS, FECHADO, DOC, REABRE, VALES_MES, ROTA, ABERTO, MINHAS, ORIGEM, RECENTES, RECADOS, CARIMBO, PROM, REFAZER })); } catch (e) {} }, 300); }
 function restaura() {
   let S = null; try { S = JSON.parse(localStorage.getItem(CHAVE), (k, v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) ? new Date(v) : v); } catch (e) {}
   if (!S) return; CLIENTES.splice(0, CLIENTES.length, ...S.CLIENTES); MOV.splice(0, MOV.length, ...S.MOV); GASTOS.splice(0, GASTOS.length, ...S.GASTOS);
-  ({ HOJE, PRODUTOS, FECHADO, DOC, REABRE, VALES_MES, NOME, ROTA, MINHAS, ORIGEM, RECENTES } = S); CARIMBO = S.CARIMBO || ''; PROM = S.PROM || PROM; REFAZER.splice(0, REFAZER.length, ...(S.REFAZER || [])); RECADOS.splice(0, RECADOS.length, ...(S.RECADOS || []));   // a bolinha de Recados também aparece sem sinal
+  ({ HOJE, PRODUTOS, FECHADO, DOC, REABRE, VALES_MES, ROTA, MINHAS, ORIGEM, RECENTES } = S); ABERTO = S.ABERTO || ''; CARIMBO = S.CARIMBO || ''; PROM = S.PROM || PROM; REFAZER.splice(0, REFAZER.length, ...(S.REFAZER || [])); RECADOS.splice(0, RECADOS.length, ...(S.RECADOS || []));   // a bolinha de Recados também aparece sem sinal
 }
 function telaEntrar(erro) {
   document.getElementById('tela').innerHTML = tela(`<header class="topo"><div class="topo__linha"><h1>Entrar</h1></div></header><main class="al-corpo">${erro ? `<p>${sit('critico', esc(erro))}</p>` : ''}${campo('Login', 'id="lg" autocomplete="username" autocapitalize="none"')}${campo('Senha', 'id="sn" type="password" autocomplete="current-password"')}</main>`, botao('Entrar', 'entrar()', { id: 'en' }));
@@ -736,12 +762,14 @@ window.addEventListener('click', e => {
   const j = !!document.querySelector('.al-veu'); setTimeout(() => { if (j !== !!document.querySelector('.al-veu')) LIVRE = performance.now() + 250; });
 }, true);
 window.addEventListener('hashchange', () => {
-  const lista = /^#(clientes|cobranca|caixa|forma\/.*)$/, de = ATUAL, q = est.q; SCROLL[de] = window.scrollY; ATUAL = location.hash || '#cobranca';
+  const lista = /^#(clientes|cobranca|caixa|forma\/.*)$/, de = ATUAL, q = est.q; SCROLL[de] = window.scrollY; if (de === '#cobranca') SCROLL.b = est.qc ? null : ABERTO; ATUAL = location.hash || '#cobranca';
   est = !PRE ? {} : ATUAL.startsWith('#teste/') && !PRE.digita ? { pre: PRE } : { ...PRE }; PRE = null;
   if (VENDA && de.endsWith('/venda') && ATUAL.startsWith('#vender/')) est = { qs: VENDA.qs, pv: VENDA.pv, plano: 'vista', assim: 1 };
-  if (ATUAL.startsWith('#ficha/')) { const id = +ATUAL.split('/')[1]; RECENTES = [id, ...RECENTES.filter(x => x !== id)].slice(0, 5); if (lista.test(de)) ORIGEM = de; }
+  if (ATUAL.startsWith('#ficha/')) { const id = +ATUAL.split('/')[1]; RECENTES = [id, ...RECENTES.filter(x => x !== id)].slice(0, 5); if (lista.test(de)) ORIGEM = de; if (ORIGEM === '#cobranca' && cli(id)) ABERTO = bairroDe(cli(id)); }   // ao voltar, o bairro desse cliente está aberto
   if (de === '#clientes') SCROLL.q = q; if (ATUAL === '#clientes' && !lista.test(de)) est.q = SCROLL.q;
-  LIVRE = performance.now() + 350; mostrar(); window.scrollTo(0, lista.test(ATUAL) && !lista.test(de) ? SCROLL[ATUAL] || 0 : 0);
+  const volta = lista.test(ATUAL) && !lista.test(de);   // SCROLL.b: o bairro aberto quando ele saiu da lista
+  if (volta && ATUAL === '#cobranca' && ABERTO && !daRota(ROTA).some(c => !feito(c) && bairroDe(c) === ABERTO)) ABERTO = '';   // bairro terminado volta fechado
+  LIVRE = performance.now() + 350; mostrar(); window.scrollTo(0, volta ? SCROLL[ATUAL] || 0 : 0); if (volta && ATUAL === '#cobranca' && SCROLL.b !== ABERTO) ABERTO ? noAlto(ABERTO) : window.scrollTo(0, 0);
 });
 (async () => {
   try { const [ids, l] = [await caixaFotos('readonly', o => o.getAllKeys()), await caixaFotos('readonly', o => o.getAll())]; ids.forEach((k, i) => { FOTOS[k] = l[i]; }); } catch (e) {}
